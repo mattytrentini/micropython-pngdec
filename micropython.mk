@@ -24,7 +24,11 @@ SRC_USERMOD_LIB_C += \
 # -Wno-implicit-fallthrough: PNGdec vendors zlib's inflate.c/infback.c, whose
 # Duff's-device-style switch statements rely on intentional case fallthrough;
 # it's upstream, unmodified code, not something we want to patch here.
+# -fno-exceptions/-fno-rtti/-fno-unwind-tables: see micropython.cmake for why
+# (avoids C++ exception-unwind metadata on bare-metal targets never designed
+# to accommodate it; PNGdec never throws).
 CFLAGS_USERMOD += -I$(PNGDEC_MOD_DIR)/src -I$(PNGDEC_LIB_DIR) -D__LINUX__ -Wno-implicit-fallthrough
-CXXFLAGS_USERMOD += -I$(PNGDEC_MOD_DIR)/src -I$(PNGDEC_LIB_DIR) -D__LINUX__ -std=c++11 -Wno-implicit-fallthrough
+CXXFLAGS_USERMOD += -I$(PNGDEC_MOD_DIR)/src -I$(PNGDEC_LIB_DIR) -D__LINUX__ -std=c++11 -Wno-implicit-fallthrough \
+	-fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables
 
 LIBS_USERMOD += -lstdc++

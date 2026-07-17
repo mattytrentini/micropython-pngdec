@@ -52,6 +52,20 @@ make BOARD=RPI_PICO2 USER_C_MODULES=/path/to/micropython-pngdec/micropython.cmak
 ```
 Here `USER_C_MODULES` points directly at the `micropython.cmake` file.
 
+If you're building via [mpbuild](https://github.com/mattytrentini/mpbuild) instead
+of `make` directly, note that its Docker container only bind-mounts the
+MicroPython checkout itself — a `USER_C_MODULES` path outside that checkout
+(e.g. a sibling directory like this repo) won't be visible inside the
+container. Either copy/symlink this repo somewhere inside the checkout before
+building (and clean it up afterwards), or build outside Docker with a plain
+`make`/`cmake` invocation. Command form that worked:
+```sh
+mpbuild build RPI_PICO2 "" USER_C_MODULES=/path/reachable/from/inside/the/checkout/micropython.cmake
+```
+(the empty `""` is a required placeholder for the optional board *variant*
+argument, otherwise mpbuild's CLI mis-parses `USER_C_MODULES=...` as a variant
+name instead of an extra `make` argument.)
+
 ## API
 
 - `pngdec.PNG()` — create a decoder instance.
@@ -98,8 +112,21 @@ decoder object can no longer answer `.width`/`.height` (see
 Each `PNG` instance needs roughly 40 KB for PNGdec's internal decode buffers
 (its own vendored zlib inflate window, scanline buffers, etc. — see
 `lib/PNGdec/src/PNGdec.h`'s `PNGIMAGE` struct), plus `width * height * 2`
-bytes for the destination RGB565 buffer. Tested and confirmed as viable on
-the unix port; see the project plan for RP2 hardware validation status.
+bytes for the destination RGB565 buffer. Verified on the unix port and on
+real RP2350 (Pico 2) hardware.
+
+**rp2 port note:** `micropython.cmake` sets `MICROPY_C_HEAP_SIZE` to 64 KB if
+it isn't already set to something non-zero. The rp2 port defaults this to
+**0** (see `ports/rp2/CMakeLists.txt`: *"If a board uses malloc then it must
+set this to at least 4096"*) since the port normally never calls
+`malloc`/`new` at all. Our glue code does (`new PNG()`), and with a 0-byte
+heap that allocation silently corrupts memory instead of failing cleanly —
+this took down USB enumeration entirely (the board never got far enough to
+enumerate, not even in a crash-visible way) until it was tracked down by
+bisecting against a stub module with the same alloc pattern but no real
+PNGdec code. If you're vendoring this into a larger project that also sets
+`MICROPY_C_HEAP_SIZE` itself, make sure it stays large enough for at least
+one live `PNG`/`JPEG` instance plus your other malloc users.
 
 ## Architecture
 

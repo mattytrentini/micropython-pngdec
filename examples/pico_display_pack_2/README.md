@@ -33,6 +33,21 @@ mpremote fs cp demo_small.png :demo_small.png
 mpremote run demo.py
 ```
 
+## Running it at boot
+
+MicroPython auto-runs `main.py` from the filesystem root after every reset
+(soft or a real power-cycle) if one exists, no `boot.py` needed for this.
+Copy `demo.py` to the device as `main.py` instead of running it directly:
+
+```sh
+mpremote fs cp st7789_pdp2.py :st7789_pdp2.py
+mpremote fs cp demo_small.png :demo_small.png
+mpremote fs cp demo.py :main.py
+```
+
+Verified on real hardware: the image appears with no host/mpremote
+connection at all, from both a soft reset and a cold USB power-cycle.
+
 ## A wiring gotcha worth knowing
 
 `machine.SPI(0, sck=Pin(18), mosi=Pin(19))` on rp2, if you don't pass

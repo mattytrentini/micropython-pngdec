@@ -6,7 +6,7 @@
 //   p = pngdec.PNG()
 //   p.open_file("test.png")          # or p.open_ram(data)
 //   buf = bytearray(p.width * p.height * 2)   # RGB565
-//   p.decode(buf)
+//   p.decode(buf)                    # or decode(buf, endianness=pngdec.RGB565_BIG_ENDIAN)
 //   p.close()
 #include "py/builtin.h"
 #include "py/runtime.h"
@@ -71,8 +71,16 @@ static mp_obj_t pngdec_png_open_file(mp_obj_t self_in, mp_obj_t path_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(pngdec_png_open_file_obj, pngdec_png_open_file);
 
-static mp_obj_t pngdec_png_decode(mp_obj_t self_in, mp_obj_t buf_in) {
-    pngdec_obj_t *self = MP_OBJ_TO_PTR(self_in);
+static mp_obj_t pngdec_png_decode(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+    enum { ARG_buf, ARG_endianness };
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_buf, MP_ARG_REQUIRED | MP_ARG_OBJ, {.u_obj = MP_ROM_NONE} },
+        { MP_QSTR_endianness, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = PNGDEC_RGB565_LITTLE_ENDIAN} },
+    };
+    pngdec_obj_t *self = MP_OBJ_TO_PTR(pos_args[0]);
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all(n_args - 1, pos_args + 1, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+
     pngdec_check_open(self);
 
     int width = pngdec_get_width(self->png);
@@ -85,17 +93,22 @@ static mp_obj_t pngdec_png_decode(mp_obj_t self_in, mp_obj_t buf_in) {
     }
 
     mp_buffer_info_t bufinfo;
-    mp_get_buffer_raise(buf_in, &bufinfo, MP_BUFFER_WRITE);
+    mp_get_buffer_raise(args[ARG_buf].u_obj, &bufinfo, MP_BUFFER_WRITE);
     size_t need = (size_t)width * (size_t)height * 2;
     if (bufinfo.len < need) {
         mp_raise_ValueError(MP_ERROR_TEXT("destination buffer too small"));
     }
 
-    int err = pngdec_decode_rgb565(self->png, (uint8_t *)bufinfo.buf, bufinfo.len);
+    int endianness = args[ARG_endianness].u_int;
+    if (endianness != PNGDEC_RGB565_LITTLE_ENDIAN && endianness != PNGDEC_RGB565_BIG_ENDIAN) {
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid endianness"));
+    }
+
+    int err = pngdec_decode_rgb565(self->png, (uint8_t *)bufinfo.buf, bufinfo.len, endianness);
     pngdec_raise_on_error(self, err);
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_2(pngdec_png_decode_obj, pngdec_png_decode);
+static MP_DEFINE_CONST_FUN_OBJ_KW(pngdec_png_decode_obj, 1, pngdec_png_decode);
 
 static mp_obj_t pngdec_png_close(mp_obj_t self_in) {
     pngdec_obj_t *self = MP_OBJ_TO_PTR(self_in);
@@ -171,6 +184,8 @@ MP_DEFINE_CONST_OBJ_TYPE(
 static const mp_rom_map_elem_t pngdec_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_pngdec) },
     { MP_ROM_QSTR(MP_QSTR_PNG), MP_ROM_PTR(&pngdec_type_PNG) },
+    { MP_ROM_QSTR(MP_QSTR_RGB565_LITTLE_ENDIAN), MP_ROM_INT(PNGDEC_RGB565_LITTLE_ENDIAN) },
+    { MP_ROM_QSTR(MP_QSTR_RGB565_BIG_ENDIAN), MP_ROM_INT(PNGDEC_RGB565_BIG_ENDIAN) },
 };
 static MP_DEFINE_CONST_DICT(pngdec_module_globals, pngdec_module_globals_table);
 

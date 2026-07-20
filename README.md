@@ -75,9 +75,17 @@ name instead of an extra `make` argument.)
   `open()`/`read()`/`close()` path) and parse it the same way.
 - `.width`, `.height`, `.bpp` (bit depth per channel), `.has_alpha` — image
   info, available after a successful `open_*()` call.
-- `.decode(buf)` — decode the whole image as little-endian RGB565 into
-  `buf` (anything supporting the write buffer protocol), which must be at
-  least `width * height * 2` bytes.
+- `.decode(buf, endianness=pngdec.RGB565_LITTLE_ENDIAN)` — decode the whole
+  image as RGB565 into `buf` (anything supporting the write buffer
+  protocol), which must be at least `width * height * 2` bytes. Little-endian
+  (the default) matches `framebuf.RGB565`'s in-memory layout; pass
+  `endianness=pngdec.RGB565_BIG_ENDIAN` instead if you're feeding a display
+  driver that wants big-endian pixels on the wire (e.g. most SPI ST7789/
+  ILI9341-style controllers) — this costs nothing extra in `decode()` itself
+  (PNGdec's own RGB565 conversion takes the byte order as a parameter) and
+  avoids a separate byte-swap pass over the whole buffer afterwards. See
+  `examples/pico_display_pack_2/timing.py` for a measured ~8x end-to-end
+  speedup from doing this instead of swapping post-hoc.
 - `.close()` — free the decoder's internal buffers. Accessing `.width` etc.
   or calling `.decode()`/`.open_*()` after `close()` raises `ValueError`.
 

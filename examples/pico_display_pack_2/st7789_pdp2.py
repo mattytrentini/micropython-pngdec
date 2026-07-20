@@ -86,15 +86,22 @@ class ST7789:
         for _ in range(self.height):
             self._write(1, line)
 
-    def blit_buffer(self, buf, x, y, w, h):
-        # `buf` holds little-endian RGB565 (matches framebuf.RGB565 and
-        # pngdec's output), but the ST7789 wire format is big-endian per
-        # pixel -- swap each pair of bytes before sending. (MicroPython's
-        # bytearray slicing only supports step=1, so this is a plain loop.)
-        swapped = bytearray(len(buf))
-        for i in range(0, len(buf), 2):
-            swapped[i] = buf[i + 1]
-            swapped[i + 1] = buf[i]
+    def blit_buffer(self, buf, x, y, w, h, swap_bytes=True):
+        # `buf` is assumed little-endian RGB565 (matching framebuf.RGB565,
+        # and pngdec's *default* output) by default, but the ST7789 wire
+        # format is big-endian per pixel -- swap_bytes=True (the default)
+        # swaps each pair of bytes before sending. (MicroPython's bytearray
+        # slicing only supports step=1, so this is a plain loop -- and it's
+        # slow: ~390ms for a 160x120 buffer, dwarfing everything else in
+        # this driver. Pass swap_bytes=False and decode directly with
+        # pngdec.PNG.decode(buf, endianness=pngdec.RGB565_BIG_ENDIAN) to
+        # skip this loop entirely -- see timing.py.)
+        if swap_bytes:
+            swapped = bytearray(len(buf))
+            for i in range(0, len(buf), 2):
+                swapped[i] = buf[i + 1]
+                swapped[i + 1] = buf[i]
+            buf = swapped
         self._set_window(x, y, w, h)
         self._cmd(_RAMWR)
-        self._write(1, swapped)
+        self._write(1, buf)

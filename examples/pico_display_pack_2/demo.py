@@ -20,11 +20,13 @@ width, height = p.width, p.height
 print("decoding %dx%d PNG..." % (width, height))
 
 buf = bytearray(width * height * 2)
-p.decode(buf)
+# Decode straight to the ST7789's big-endian wire format so blit_buffer can
+# skip its (slow, pure-Python) byte-swap loop entirely -- see timing.py.
+p.decode(buf, endianness=pngdec.RGB565_BIG_ENDIAN)
 p.close()
 
 x = (display.width - width) // 2
 y = (display.height - height) // 2
 print("blitting to display at (%d, %d)..." % (x, y))
-display.blit_buffer(buf, x, y, width, height)
+display.blit_buffer(buf, x, y, width, height, swap_bytes=False)
 print("done")

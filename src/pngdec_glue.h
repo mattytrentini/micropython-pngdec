@@ -37,10 +37,21 @@ int pngdec_has_alpha(void *inst);
 int pngdec_is_interlaced(void *inst);
 int pngdec_get_last_error(void *inst);
 
-// Decodes the whole image as little-endian RGB565 into `dest`, which must be
-// at least width*height*2 bytes (checked by the caller before calling this).
-// Returns PNG_SUCCESS (0) on success, or a PNG_* error code.
-int pngdec_decode_rgb565(void *inst, uint8_t *dest, size_t dest_len);
+// Mirrors PNGdec.h's PNG_RGB565_LITTLE_ENDIAN/PNG_RGB565_BIG_ENDIAN values
+// (0/1) so modpngdec.c doesn't need to include PNGdec.h directly.
+enum {
+    PNGDEC_RGB565_LITTLE_ENDIAN = 0,
+    PNGDEC_RGB565_BIG_ENDIAN = 1,
+};
+
+// Decodes the whole image as RGB565 into `dest` (at least width*height*2
+// bytes, checked by the caller before calling this), in the given byte
+// order. Many display controllers (e.g. ST7789 over SPI) want big-endian
+// RGB565 on the wire, so requesting that directly here avoids a separate
+// byte-swap pass over the whole buffer. Little-endian matches
+// framebuf.RGB565's in-memory layout instead. Returns PNG_SUCCESS (0) on
+// success, or a PNG_* error code.
+int pngdec_decode_rgb565(void *inst, uint8_t *dest, size_t dest_len, int endianness);
 
 #ifdef __cplusplus
 }

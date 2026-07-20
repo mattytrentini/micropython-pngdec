@@ -16,6 +16,7 @@ struct DecodeCtx {
     uint8_t *dest;
     int width;
     int height;
+    int endianness; // PNG_RGB565_LITTLE_ENDIAN or PNG_RGB565_BIG_ENDIAN
 };
 
 int PNGDrawCallback(PNGDRAW *pDraw) {
@@ -27,7 +28,7 @@ int PNGDrawCallback(PNGDRAW *pDraw) {
     }
     uint16_t *dst_row = reinterpret_cast<uint16_t *>(ctx->dest + (size_t)pDraw->y * ctx->width * 2);
     // u32Bkgd = 0 composites any transparent/alpha pixels onto black.
-    ctx->png->getLineAsRGB565(pDraw, dst_row, PNG_RGB565_LITTLE_ENDIAN, 0);
+    ctx->png->getLineAsRGB565(pDraw, dst_row, ctx->endianness, 0);
     return 1; // 1 = continue decoding
 }
 
@@ -73,7 +74,7 @@ extern "C" int pngdec_get_last_error(void *inst) {
     return static_cast<PNG *>(inst)->getLastError();
 }
 
-extern "C" int pngdec_decode_rgb565(void *inst, uint8_t *dest, size_t dest_len) {
+extern "C" int pngdec_decode_rgb565(void *inst, uint8_t *dest, size_t dest_len, int endianness) {
     PNG *png = static_cast<PNG *>(inst);
     int width = png->getWidth();
     int height = png->getHeight();
@@ -83,6 +84,6 @@ extern "C" int pngdec_decode_rgb565(void *inst, uint8_t *dest, size_t dest_len) 
     if (dest_len < (size_t)width * (size_t)height * 2) {
         return PNG_NO_BUFFER;
     }
-    DecodeCtx ctx = { png, dest, width, height };
+    DecodeCtx ctx = { png, dest, width, height, endianness };
     return png->decode(&ctx, 0);
 }

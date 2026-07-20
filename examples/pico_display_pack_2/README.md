@@ -24,6 +24,7 @@ needed.
   ESP32, ...) can point `demo.py` at `demo.png` instead.
 - `make_demo_png.py` -- regenerates both PNGs (needs Pillow on the host,
   e.g. `uv run --with pillow python3 make_demo_png.py`).
+- `timing.py` -- measures how long each stage takes; see below.
 
 ## Running it
 
@@ -47,6 +48,36 @@ mpremote fs cp demo.py :main.py
 
 Verified on real hardware: the image appears with no host/mpremote
 connection at all, from both a soft reset and a cold USB power-cycle.
+
+## Timing (RP2040 Pico, 160x120 image)
+
+`mpremote run timing.py` measured (consistent across repeated runs):
+
+| Stage | Time |
+|---|---|
+| `open_file` (read 8KB file + parse PNG header) | 6.6 ms |
+| **`decode`** (PNGdec -> RGB565 buffer) | **31.5 ms** |
+| **`blit_buffer`** (display write) | **410.0 ms** |
+| Total | ~448 ms |
+
+**Decoding is fast; displaying it is the bottleneck** -- and not because of
+SPI. Breaking `blit_buffer` down further: the raw SPI transfer of 38400
+bytes at 62.5MHz is only ~15ms, and `set_window`/`RAMWR` is ~1ms. The
+remaining ~393ms (88% of the *entire* pipeline) is the pure-Python
+little-endian-to-big-endian byte-swap loop in `blit_buffer` -- MicroPython's
+bytecode interpreter just isn't fast at a 19200-iteration per-byte loop.
+(Worth knowing separately: that loop runs noticeably slower, ~622ms instead
+of ~393ms, if written at module/top-level scope instead of inside a
+function/method -- local variable access is measurably faster than global
+lookups in MicroPython's VM for a tight loop like this.)
+
+If display throughput matters more than this demo needs, the real fix is
+avoiding the swap entirely rather than optimizing the loop: either extend
+`pngdec_decode_rgb565()` to support big-endian output directly (PNGdec's
+own `getLineAsRGB565()` already takes an endianness argument -- see
+`src/pngdec_glue.cpp`), or do the swap with the DMA/PIO capabilities RP2040
+displays commonly use instead of `machine.SPI.write()`. Neither is done
+here; this demo prioritizes being simple and correct over fast.
 
 ## A wiring gotcha worth knowing
 
